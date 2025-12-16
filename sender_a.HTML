@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>网页 A：MQTT 消息发送端</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        #status { font-weight: bold; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+    <h2>🚀 网页 A：消息发送端</h2>
+    <p id="status">连接状态: 正在连接...</p>
+    <p>Topic: <code>/web/chat/test</code></p>
+
+    <input type="text" id="messageInput" placeholder="请输入要发送的消息..." style="width: 300px; padding: 8px;">
+    <button onclick="sendMessage()">发送消息</button>
+
+    <div id="log">
+        <h3>发送记录:</h3>
+    </div>
+
+    <script>
+        // 1. MQTT 配置
+        const host = 'broker-cn.emqx.io';
+        const port = 8083; // WebSocket 端口
+        const clientId = 'sender_a_' + parseInt(Math.random() * 10000); // 随机 Client ID
+        const topic = '/web/chat/test';
+
+        // 2. 创建 MQTT 客户端实例
+        const client = new Paho.MQTT.Client(host, port, clientId);
+
+        // 3. 设置回调函数
+        client.onConnectionLost = onConnectionLost;
+        client.onMessageArrived = onMessageArrived; // 虽然不订阅，但保持标准设置
+
+        // 4. 连接到 Broker
+        client.connect({
+            onSuccess: onConnect,
+            onFailure: onFailure,
+            // 使用 ws:// 或 wss://，取决于端口
+            useSSL: (port === 8084),
+        });
+
+        function onConnect() {
+            document.getElementById('status').textContent = '连接状态: ✅ 已连接到 EMQX';
+            console.log("MQTT 已连接!");
+            // 发送端只需要连接，不需要订阅
+        }
+
+        function onFailure(responseObject) {
+            document.getElementById('status').textContent = '连接状态: ❌ 连接失败: ' + responseObject.errorMessage;
+            console.error("连接失败: " + responseObject.errorMessage);
+        }
+
+        function onConnectionLost(responseObject) {
+            if (responseObject.errorCode !== 0) {
+                document.getElementById('status').textContent = '连接状态: ⚠️ 连接丢失: ' + responseObject.errorMessage;
+                console.log("连接丢失: " + responseObject.errorMessage);
+            }
+        }
+
+        function onMessageArrived(message) {
+            // 此处不作处理
+        }
+
+        // 5. 消息发送函数
+        function sendMessage() {
+            const inputElement = document.getElementById('messageInput');
+            const messageText = inputElement.value.trim();
+
+            if (client.isConnected() && messageText) {
+                // 创建消息对象
+                const message = new Paho.MQTT.Message(messageText);
+                message.destinationName = topic;
+
+                // 发布消息
+                client.send(message);
+
+                // 更新发送记录
+                const logDiv = document.getElementById('log');
+                const p = document.createElement('p');
+                p.textContent = `[${new Date().toLocaleTimeString()}] 发送: ${messageText}`;
+                logDiv.appendChild(p);
+                
+                // 清空输入框
+                inputElement.value = '';
+            } else {
+                alert('请先连接到服务器并输入消息！');
+            }
+        }
+    </script>
+</body>
+</html>
